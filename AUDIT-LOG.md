@@ -244,9 +244,32 @@ el riesgo real es bajo dado tu flujo de revisión manual para skills de
 terceros — lo dejo pendiente a tu criterio en vez de tocar código que ya
 funciona de forma segura, aunque implícita.
 
-## Verificación (Fase 4, adelantada parcialmente)
+## Fase 4 — Compilación desde el código de este fork
+
+- Fecha: 2026-07-13.
+- Commit compilado: `86ee28e947d4696d974fc60cf59c6ec318b6c8c1` (HEAD de
+  `claude/skills-registry-hardening-40b6a2`, incluye los 4 commits de Fase 3
+  sobre el punto auditado `cc5995c`).
+- Comando (paquete `main` en `cli/cmd/skills-registry`, módulo Go separado
+  bajo `cli/`, corrido con cwd en `cli/`):
+  ```
+  go build -trimpath -ldflags "-s -w -X main.version=local-86ee28e" \
+    -o ./dist/skills-registry ./cmd/skills-registry
+  ```
+  (mismo comando que usa `.github/workflows/release.yml`, salvo el valor de
+  `-X main.version=...`, que aquí marca explícitamente el build como local
+  y no un tag de release real — así `skills-registry --version` nunca se
+  puede confundir con un binario descargado de GitHub Releases.)
+- `go test ./...` (los 9 paquetes del módulo `cli/`): **todos `ok`**.
+- Hash del binario:
+  ```
+  f3912e73a33e554a8947a4954f7f1c1fd3b0e0db4ccd55fb51ee1d6c395c0a50  dist/skills-registry
+  ```
+- Verificación de versión: `./dist/skills-registry --version` →
+  `skills-registry version local-86ee28e`.
+
+## Verificación general
 
 `gofmt -l`, `go vet ./...`, `staticcheck ./...`, `deadcode -test ./...`,
 `gocyclo -over 15 -ignore "_test" .`, y `go test ./...` — **todos verdes**
-sobre los dos parches. Compilación reproducible + hash del binario pendiente
-para cuando confirmes que seguimos a la Fase 4 formalmente.
+sobre los dos parches, tanto antes como después de la compilación de Fase 4.
