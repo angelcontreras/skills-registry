@@ -130,7 +130,7 @@ skills-registry remove code-review
 2. The local cache (`~/.cache/skills-mcp/skills/<slug>/` + `<slug>.meta.json`).
 3. Every known AI tool dot-folder copy (`~/.claude/skills/<slug>/`, `~/.factory/skills/<slug>/`, `.agents/skills/<slug>/`, …).
 
-Interactive runs prompt for confirmation first. Pass `--yes` to skip it, or `--json` (which implies `--yes`) for machine-readable output. Removing a slug that isn't in the registry exits 1 cleanly — nothing destructive runs.
+Interactive runs prompt for confirmation first. Pass `--yes` to skip it. `--json` alone does **not** imply `--yes` — a `--json` call without `--yes` fails with an error instead of deleting silently, so a script or agent must opt in explicitly. Removing a slug that isn't in the registry exits 1 cleanly — nothing destructive runs.
 
 ### `update`: self-update the installed binary
 
@@ -141,7 +141,7 @@ skills-registry update --version v0.6.0 # pin a specific tag
 skills-registry update --force          # reinstall even if you're already current
 ```
 
-`update` mirrors the installer — it hits `api.github.com` to resolve the latest tag, downloads `skills-registry_<os>_<arch>.tar.gz` (or `.zip` on Windows) directly from GitHub Releases, and atomically swaps the binary in place. No `gh` required, no auth, no shell state. Supports `darwin/linux/windows × amd64/arm64`. Set `SKILLS_REGISTRY_AUTO_UPDATE=1` in your shell to check for updates automatically right before the hub opens.
+`update` mirrors the installer — it hits `api.github.com` to resolve the latest tag, downloads `skills-registry_<os>_<arch>.tar.gz` (or `.zip` on Windows) directly from GitHub Releases, and atomically swaps the binary in place. No `gh` required, no auth, no shell state. Supports `darwin/linux/windows × amd64/arm64`. By default it targets `angelcontreras/skills-registry`; override per-invocation with `--repo owner/repo`, or persistently with `SKILLS_REGISTRY_REPO`. Set `SKILLS_REGISTRY_AUTO_UPDATE=1` in your shell to check for updates automatically right before the hub opens.
 
 ### Programmatic use — `--json`
 
@@ -158,7 +158,7 @@ Every subcommand accepts a persistent `--json` flag. With it, the CLI suppresses
 | `skills-registry remove <slug> --json` | `{"slug", "removed_from": [...], "sha", "repo"}` |
 | `skills-registry update --json` | `{"updated", "version", "asset", "path", "message"}` |
 
-Destructive commands (`sync`, `remove`) auto-promote `--yes` when `--json` is set, so piped invocations never hang on a Bubble Tea prompt that can't render.
+`sync` auto-promotes `--yes` when `--json` is set with piped (non-TTY) stdin, so an agent driving the CLI never hangs on a Bubble Tea prompt that can't render. `remove` is the exception: since it's the only command that deletes from the registry, `--json` never implies `--yes` there — a `remove --json` call without an explicit `--yes` fails with an error instead of proceeding.
 
 ---
 
@@ -186,6 +186,7 @@ The wizard sets sensible defaults. Override via shell env when needed:
 | `SKILLS_REGISTRY_VERSION` | `latest` | Pin the installer to a release tag (`v0.7.0`, etc.). |
 | `SKILLS_BIN_DIR` | `~/.local/bin` | Where the installer drops the `skills-registry` binary. |
 | `SKILLS_REGISTRY_AUTO_UPDATE` | unset | Set to `1`/`true`/`yes` to opportunistically run `skills-registry update` before opening the hub. Errors are warning-logged, never fatal. |
+| `SKILLS_REGISTRY_REPO` | `angelcontreras/skills-registry` | Which repo `skills-registry update` (and the auto-update path above) downloads release binaries from. Overridable per-call with `update --repo`. |
 | `XDG_CONFIG_HOME` / `XDG_CACHE_HOME` | OS default | Where the registry config and skill cache live. |
 
 The registry repo itself (as an `owner/repo` slug) lives in `~/.config/skills-mcp/registry.toml`.
