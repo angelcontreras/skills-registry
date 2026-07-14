@@ -268,6 +268,25 @@ funciona de forma segura, aunque implícita.
 - Verificación de versión: `./dist/skills-registry --version` →
   `skills-registry version local-86ee28e`.
 
+## Fase 5 — Instalación desde el build local
+
+- Fecha: 2026-07-13.
+- No se usó ningún instalador (`install.sh`, `npx skills-registry`, etc.):
+  copia directa del binario compilado en Fase 4.
+  ```
+  mkdir -p ~/.local/bin
+  cp ./dist/skills-registry ~/.local/bin/skills-registry
+  chmod +x ~/.local/bin/skills-registry
+  ```
+- No había instalación previa en `~/.local/bin/skills-registry` (verificado
+  antes de copiar — nada que sobrescribir).
+- `~/.local/bin` ya estaba en tu `PATH`; no hizo falta tocar tu shell rc.
+- `which skills-registry` → `/Users/angelcontreras/.local/bin/skills-registry`
+  (sin otra instalación compitiendo antes en el `PATH`).
+- Hash instalado == hash de Fase 4:
+  `f3912e73a33e554a8947a4954f7f1c1fd3b0e0db4ccd55fb51ee1d6c395c0a50`.
+- `skills-registry --version` → `skills-registry version local-86ee28e`.
+
 ## Verificación general
 
 `gofmt -l`, `go vet ./...`, `staticcheck ./...`, `deadcode -test ./...`,
