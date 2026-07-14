@@ -24,13 +24,33 @@ import (
 
 // Defaults mirror install.sh so the in-binary updater and the curl|sh
 // installer always pull from the same release surface.
+//
+// defaultUpdateRepo is pinned to this fork rather than upstream so a
+// bare `skills-registry update` can never silently pull a binary built
+// from code that hasn't been reviewed here. Override per-invocation
+// with --repo, or persistently with SKILLS_REGISTRY_REPO (see
+// resolveDefaultUpdateRepo) — both take precedence over this constant.
 const (
-	defaultUpdateRepo       = "nikships/skills-registry"
+	defaultUpdateRepo       = "angelcontreras/skills-registry"
 	defaultGitHubAPIBaseURL = "https://api.github.com"
 	defaultReleaseBaseURL   = "https://github.com"
 	updateHTTPTimeout       = 60 * time.Second
 	updateUserAgent         = "skills-registry-update"
 )
+
+// resolveDefaultUpdateRepo is the repo `update` targets absent an
+// explicit --repo flag: SKILLS_REGISTRY_REPO when set (trimmed,
+// non-empty), otherwise defaultUpdateRepo. Used both to seed the
+// --repo flag's default in newUpdateCmd and as performUpdate's
+// fallback when called with a zero-value updateOpts (the
+// SKILLS_REGISTRY_AUTO_UPDATE path in runAutoUpdate), so one env var
+// covers every entry point.
+func resolveDefaultUpdateRepo() string {
+	if repo := strings.TrimSpace(os.Getenv("SKILLS_REGISTRY_REPO")); repo != "" {
+		return repo
+	}
+	return defaultUpdateRepo
+}
 
 type updateRunnerFunc func(context.Context, updateOpts) (updateResult, error)
 
@@ -68,7 +88,7 @@ type updateResult struct {
 }
 
 func newUpdateCmd() *cobra.Command {
-	opts := updateOpts{repo: defaultUpdateRepo, version: "latest"}
+	opts := updateOpts{repo: resolveDefaultUpdateRepo(), version: "latest"}
 	cmd := &cobra.Command{
 		Use:   "update",
 		Short: "Update the skills-registry CLI to the latest release",
@@ -76,7 +96,8 @@ func newUpdateCmd() *cobra.Command {
 and replaces the current binary in place. Mirrors install.sh — no gh
 dependency, just a straight HTTPS GET against the public release URL.
 
-By default this installs the latest release from nikships/skills-registry.
+By default this installs the latest release from angelcontreras/skills-registry
+(override with --repo, or persistently with SKILLS_REGISTRY_REPO).
 Use --version to pin a tag (for example v0.5.1), or --bin to update a
 specific binary path. Set SKILLS_REGISTRY_AUTO_UPDATE=1 to opportunistically
 update right before opening the hub.`,
@@ -116,7 +137,7 @@ func runUpdate(ctx context.Context, opts updateOpts) error {
 // by unit tests and indirectly by runUpdate / runAutoUpdate.
 func performUpdate(ctx context.Context, opts updateOpts) (updateResult, error) {
 	if opts.repo == "" {
-		opts.repo = defaultUpdateRepo
+		opts.repo = resolveDefaultUpdateRepo()
 	}
 	if opts.version == "" {
 		opts.version = "latest"
