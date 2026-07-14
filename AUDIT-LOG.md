@@ -287,6 +287,32 @@ funciona de forma segura, aunque implícita.
   `f3912e73a33e554a8947a4954f7f1c1fd3b0e0db4ccd55fb51ee1d6c395c0a50`.
 - `skills-registry --version` → `skills-registry version local-86ee28e`.
 
+## Fase 6 — Endurecimiento de runtime
+
+### 6.3 Sin servidor hosted — verificado, limpio
+
+Escaneé (solo lectura) las configuraciones de clientes MCP conocidas:
+`~/.claude.json`, `~/.claude/settings.json`, `~/.claude/settings.local.json`,
+`~/Library/Application Support/Claude/claude_desktop_config.json`, y
+`~/.codex/config.toml`. **Ninguna contiene `mcp.skills-registry.dev`.** Un
+grep más amplio sobre `~/.claude`, `~/.codex`, `~/.cursor`, `~/.config`
+encontró la cadena únicamente dentro de transcripts de sesiones pasadas
+(`.jsonl` de Claude Code / Codex — texto de conversación, no configuración
+activa), lo cual es esperado y no representa un servidor MCP configurado.
+Sin acción necesaria.
+
+### 6.4 Bootstrap/wizard
+
+No se ejecutó. Queda pendiente para cuando lo pidas explícitamente,
+revisando juntos qué dot-folders recibirán el gateway skill antes de
+confirmar — tal como pide el runbook.
+
+### 6.1 y 6.2 — pendientes de tu decisión, ver mensaje de chat
+
+No se tocó tu autenticación de GitHub activa (punto de parada 3) ni se
+modificó tu shell rc. Recomendaciones detalladas en el mensaje de chat que
+acompaña este commit.
+
 ## Verificación general
 
 `gofmt -l`, `go vet ./...`, `staticcheck ./...`, `deadcode -test ./...`,
