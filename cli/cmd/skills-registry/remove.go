@@ -69,12 +69,13 @@ func newRemoveCmd() *cobra.Command {
      and removed.
 
 Interactive runs surface a confirmation prompt before any destructive
-action. Use --yes to skip the prompt (required for scripted invocations
-that don't pipe --json), or --json to opt into structured stdout output
-(which implies --yes — JSON callers never get a TUI prompt).`,
+action. Use --yes to skip it. --json output can't render a TUI prompt,
+but it does NOT imply --yes on its own: a --json call without --yes
+fails with an error instead of deleting silently, so a scripted or
+agent-driven caller must opt in to the destructive action explicitly.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runRemoveCmd(cmd.Context(), args[0], yes || shouldAutoYes())
+			return runRemoveCmd(cmd.Context(), args[0], yes)
 		},
 	}
 	cmd.Flags().BoolVarP(&yes, "yes", "y", false, "Skip the confirmation prompt.")
@@ -111,10 +112,12 @@ func runRemoveCmd(ctx context.Context, slug string, yes bool) error {
 // subcommand and the hub's Remove card. Returns a nil *removeReport
 // when the user aborts at the confirmation step.
 //
-// Skips the interactive confirm when either:
-//   - yes is true (explicit `--yes`), or
-//   - quietMode is true (JSON or non-TTY invocation — neither can
-//     usefully render a Bubble Tea prompt).
+// Skips the interactive confirm only when yes is true (explicit
+// --yes). When quietMode is true (--json, which can't usefully render
+// a Bubble Tea prompt) and yes is false, runRemove refuses with an
+// error instead of deleting silently — --json requesting structured
+// output must never be read as consent to a destructive action. A
+// scripted or agent-driven caller has to pass --yes explicitly.
 func runRemove(ctx context.Context, slug string, yes, quietMode bool) (*removeReport, error) {
 	cfg, client, err := loadRegistryForRemove()
 	if err != nil {
@@ -128,7 +131,10 @@ func runRemove(ctx context.Context, slug string, yes, quietMode bool) (*removeRe
 	if !found {
 		return nil, fmt.Errorf("slug %q not found in registry %s", slug, cfg.Repo)
 	}
-	if !yes && !quietMode {
+	if !yes {
+		if quietMode {
+			return nil, fmt.Errorf("remove is destructive and requires confirmation: pass --yes to remove %q from %s", canonSlug, cfg.Repo)
+		}
 		ok, err := confirmRemove(canonSlug, cfg.Repo)
 		if err != nil {
 			return nil, err

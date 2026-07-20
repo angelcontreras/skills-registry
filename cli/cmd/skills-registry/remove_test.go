@@ -281,20 +281,50 @@ func TestRunRemoveSlugifiesUserInput(t *testing.T) {
 	}
 }
 
-// TestRunRemoveSkipsConfirmWhenQuietMode verifies the JSON / non-TTY
-// contract: in quietMode=true the prompt is not raised even when yes
-// is false. The test trips an unscripted gh call iff the prompt
-// short-circuits — which would happen if confirmRemove ran (it'd hang
-// on tea.NewProgram in a non-TTY harness instead of returning the
-// expected report).
-func TestRunRemoveSkipsConfirmWhenQuietMode(t *testing.T) {
+// TestRunRemoveRefusesWithoutYesInQuietMode is the hardening-patch
+// regression test: quietMode (--json) alone must never imply consent
+// to delete. Only the slug-resolution gh call is scripted — if the
+// code regressed to auto-yes and tried to call Delete, the stub would
+// trip "unexpected gh call" and fail loudly instead of silently
+// deleting.
+func TestRunRemoveRefusesWithoutYesInQuietMode(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	writeRegistryConfig(t, "x/y")
+	bin := stubGHForRemove(t, []map[string]any{
+		{
+			"key": "GET repos/x/y/contents/",
+			"body": []map[string]any{
+				{"name": "demo", "type": "dir", "sha": "tree-demo"},
+			},
+		},
+	})
+	installGHEnv(t, bin)
+
+	report, err := runRemove(context.Background(), "demo", false /*yes*/, true /*quiet*/)
+	if err == nil {
+		t.Fatal("expected an error when --json is set without --yes")
+	}
+	if report != nil {
+		t.Fatalf("expected nil report, got %+v", report)
+	}
+	if !strings.Contains(err.Error(), "--yes") {
+		t.Errorf("error should mention --yes: %v", err)
+	}
+}
+
+// TestRunRemoveProceedsWithYesInQuietMode is the companion positive
+// case: --json + explicit --yes still deletes without prompting, so
+// legitimate scripted/agent callers that opt in aren't broken by the
+// hardening patch above.
+func TestRunRemoveProceedsWithYesInQuietMode(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	writeRegistryConfig(t, "x/y")
 	bin := stubGHForRemove(t, successEntries())
 	installGHEnv(t, bin)
 
-	report, err := runRemove(context.Background(), "demo", false /*yes*/, true /*quiet*/)
+	report, err := runRemove(context.Background(), "demo", true /*yes*/, true /*quiet*/)
 	if err != nil {
 		t.Fatalf("runRemove: %v", err)
 	}

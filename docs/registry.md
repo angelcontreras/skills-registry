@@ -207,6 +207,8 @@ The CLI's `runRemove` then layers two non-registry cleanup steps on `Delete`:
 
 One command leaves no trace of the slug across the registry + cache + every wired-up agent. JSON callers get a `{"removed_from": [...]}` array showing which locations actually had anything to delete.
 
+`runRemove` (`cli/cmd/skills-registry/remove.go`) skips its interactive confirmation only when `--yes` is passed explicitly. `--json` alone does **not** imply consent — a `remove --json` call without `--yes` returns an error (`"remove is destructive and requires confirmation: pass --yes..."`) instead of deleting silently, since `--json` requesting structured output is orthogonal to authorizing a destructive action. This differs from `sync`/`add`, which auto-promote `--yes` when `--json` is combined with non-TTY stdin (`shouldAutoYes` in `list.go`) — `remove` deliberately opts out of that auto-promotion given the blast radius of an unattended delete.
+
 ### 3.4 Self-update — `skills-registry update`
 
 `cli/cmd/skills-registry/update.go:performUpdate` is the CLI's self-updater. It mirrors `install.sh` step-for-step so the curl|sh install path and the in-binary update path always hit the same release surface — no `gh`, no `git`, no auth required, just a straight HTTPS GET.
@@ -222,6 +224,7 @@ The tarball assets are the same ones `install.sh` downloads (`skills-registry_<g
 
 Knobs:
 
+- `--repo owner/repo` overrides which repo the release ships from (default: `defaultUpdateRepo` = `angelcontreras/skills-registry`, this fork — pinned so a bare `update` can never silently pull a binary built from unreviewed code). Persistent equivalent: `SKILLS_REGISTRY_REPO`. `resolveDefaultUpdateRepo()` resolves the env var before falling back to the constant, and is consulted both by the `--repo` flag's default and by `performUpdate`'s zero-value fallback (the `SKILLS_REGISTRY_AUTO_UPDATE` path), so one env var covers every entry point. Precedence: `--repo` flag > `SKILLS_REGISTRY_REPO` > `defaultUpdateRepo`.
 - `--version vX.Y.Z` pins a tag and skips the API call; otherwise `latest` triggers a single GET to `api.github.com` to resolve the tag.
 - `--bin /path/to/skills-registry` overrides the target (default: `os.Executable()`). Symlinks are dereferenced via `filepath.EvalSymlinks` so `~/.local/bin/skills-registry → /opt/.../skills-registry` updates the real file.
 - `--force` reinstalls even when the linked-in `version` matches the resolved tag.

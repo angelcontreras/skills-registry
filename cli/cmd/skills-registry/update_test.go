@@ -19,6 +19,47 @@ import (
 	"testing"
 )
 
+// TestDefaultUpdateRepoPinnedToFork guards the hardening patch: a bare
+// `skills-registry update` must never resolve to upstream by default.
+func TestDefaultUpdateRepoPinnedToFork(t *testing.T) {
+	if defaultUpdateRepo != "angelcontreras/skills-registry" {
+		t.Fatalf("defaultUpdateRepo = %q, want angelcontreras/skills-registry", defaultUpdateRepo)
+	}
+}
+
+// TestResolveDefaultUpdateRepoPrefersEnv pins the precedence order:
+// SKILLS_REGISTRY_REPO (trimmed, non-empty) wins over the hardcoded
+// constant, so the repo can be repointed without a code change.
+func TestResolveDefaultUpdateRepoPrefersEnv(t *testing.T) {
+	t.Setenv("SKILLS_REGISTRY_REPO", "  someone/else  ")
+	if got := resolveDefaultUpdateRepo(); got != "someone/else" {
+		t.Fatalf("resolveDefaultUpdateRepo() = %q, want someone/else", got)
+	}
+
+	t.Setenv("SKILLS_REGISTRY_REPO", "")
+	if got := resolveDefaultUpdateRepo(); got != defaultUpdateRepo {
+		t.Fatalf("resolveDefaultUpdateRepo() = %q, want %q", got, defaultUpdateRepo)
+	}
+}
+
+// TestPerformUpdateFallsBackToEnvRepo verifies the zero-value updateOpts
+// path (what runAutoUpdate uses) also picks up SKILLS_REGISTRY_REPO —
+// not just the explicit `update` subcommand's --repo flag default.
+func TestPerformUpdateFallsBackToEnvRepo(t *testing.T) {
+	t.Setenv("SKILLS_REGISTRY_REPO", "someone/else")
+	res, err := performUpdate(context.Background(), updateOpts{
+		version: "v9.9.9",
+		binPath: filepath.Join(t.TempDir(), "skills-registry"),
+		dryRun:  true,
+	})
+	if err != nil {
+		t.Fatalf("performUpdate dry run: %v", err)
+	}
+	if !strings.Contains(res.Message, "someone/else") {
+		t.Fatalf("message = %q, want it to mention someone/else", res.Message)
+	}
+}
+
 func TestAutoUpdateEnabled(t *testing.T) {
 	t.Setenv("SKILLS_REGISTRY_AUTO_UPDATE", "yes")
 	if !autoUpdateEnabled() {
