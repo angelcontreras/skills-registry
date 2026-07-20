@@ -355,3 +355,88 @@ agregar `SKILLS_REGISTRY_REPO` al rc sería redundante.
 `gofmt -l`, `go vet ./...`, `staticcheck ./...`, `deadcode -test ./...`,
 `gocyclo -over 15 -ignore "_test" .`, y `go test ./...` — **todos verdes**
 sobre los dos parches, tanto antes como después de la compilación de Fase 4.
+
+## Fase 7 — Flujo de actualización continua (referencia, no ejecutado hoy)
+
+No hay nada que ejecutar ahora mismo — `main` local y `upstream/main` están
+al día (mismo commit `cc5995c`, ver Fase 1). Esto queda como el
+procedimiento a seguir la próxima vez que quieras traer cambios de
+`nikships/skills-registry`:
+
+1. `git fetch upstream`.
+2. Diff contra el último commit auditado (hoy: `cc5995c`, ver Fase 1;
+   actualiza esta referencia cada vez que repitas el ciclo):
+   ```
+   git log --oneline cc5995c..upstream/main
+   git diff cc5995c..upstream/main
+   ```
+3. Revisar el diff conmigo antes de tocar nada, con atención especial a los
+   mismos puntos de la Fase 2 de esta auditoría:
+   - resolución del repo en `update` (¿upstream reintrodujo un hardcode que
+     pise `defaultUpdateRepo`/`resolveDefaultUpdateRepo`?)
+   - manejo de rutas de skills (¿upstream agregó una escritura nueva que
+     necesite `validateRelPath` o equivalente?)
+   - uso de `gh`/red (¿nuevos comandos `gh`, nuevos hosts?)
+   - `go.mod`/`go.sum` (¿dependencias nuevas o sospechosas?)
+   - de regalo, revisar si upstream tocó `remove.go` o `update.go` de forma
+     que choque con los parches 3.1/3.2 de este fork (conflicto de merge
+     esperable ahí primero).
+4. Solo si apruebas: mergear/rebasar sobre una rama nueva, re-aplicar
+   3.1/3.2 si el merge los tocó (deberían sobrevivir un merge limpio ya que
+   viven en líneas que upstream no toca hoy, pero revisar si upstream
+   cambió `remove.go`/`update.go` en el ínterin), `git push` a `origin`
+   (con tu aprobación explícita — sigue siendo punto de parada 2), y
+   actualizar la referencia del "commit auditado" en la Fase 1 de este
+   archivo al nuevo SHA.
+5. Recompilar (Fase 4) e instalar (Fase 5) desde este fork — nunca desde
+   `upstream` ni vía `curl | sh`.
+
+## Checklist de verificación final
+
+- [x] Remotes: `origin` → `angelcontreras/skills-registry`, `upstream` →
+      `nikships/skills-registry`. (ya estaban correctos, Fase 1)
+- [x] Binario en `~/.local/bin/skills-registry` compilado desde este fork;
+      hash `f3912e73a33e554a8947a4954f7f1c1fd3b0e0db4ccd55fb51ee1d6c395c0a50`
+      registrado en Fase 4/5.
+- [x] `update` apunta a este fork (`defaultUpdateRepo` parcheado, Fase 3.1)
+      y auto-update desactivado (`SKILLS_REGISTRY_AUTO_UPDATE` nunca
+      exportado).
+- [x] `remove` no borra sin confirmación bajo `--json` sin `--yes` (Fase 3.2).
+- [x] Validación de rutas revisada — existente y suficiente en el camino de
+      escritura; el camino de lectura queda documentado como riesgo bajo
+      aceptado, no parcheado (Fase 2.2 / 3.3).
+- [x] Token de GitHub acotado al repo de registro (fine-grained PAT,
+      `Repository access` = solo `angelcontreras/skills-registry`), aislado
+      del `gh auth` personal vía wrapper en `~/.bash_profile` (Fase 6.1).
+- [x] Config de cliente MCP sin `mcp.skills-registry.dev` (Fase 6.3).
+- [x] `AUDIT-LOG.md` con commit auditado, parches, hallazgos y correcciones
+      de la Fase 2 documentados.
+
+## Qué reportarme al terminar
+
+**Hallazgos de la Fase 2 que no estaban confirmados de antemano:**
+1. `update` estaba hardcodeado a `nikships/skills-registry` sin variable de
+   entorno de por medio — solo el flag `--repo` servía de escape hatch.
+2. `remove` saltaba la confirmación con `--json` solo, sin chequeo de TTY —
+   más amplio de lo que mi primera lectura del código sugería (corregido en
+   el propio log tras revisar más a fondo antes de decidir el parche).
+3. El token `gh` en uso era tu auth personal con scope `repo` completo, más
+   `workflow`/`read:org`/`gist` que el binario nunca toca.
+
+**Parches aplicados:** 3.1 (pin de `update` + `SKILLS_REGISTRY_REPO`) y 3.2
+(contención de `remove` bajo `--json`). **No aplicado:** 3.3 (validación de
+rutas en el camino de lectura) — riesgo bajo, dejado a tu criterio, no
+forzoso según el propio runbook.
+
+**Riesgo residual conocido, no cubierto por este runbook:**
+- El camino de lectura (`Get`/`downloadRecursive`/`getViaMirror`) confía en
+  que git nunca permite entradas de árbol `..` o con `/`, en vez de validar
+  explícitamente en el código Go. Sigue siendo tu decisión si algún día
+  quieres cerrarlo con una defensa explícita.
+- Los fine-grained PAT de GitHub siempre exponen lectura de todos tus repos
+  *públicos*, sin importar el `Repository access` configurado — no hay
+  forma de evitarlo del lado del token; solo importa para repos privados
+  fuera del scope (verificado que sí se bloquean correctamente).
+- No se auditaron exhaustivamente las dependencias transitivas de
+  `cli/go.sum` más allá de un vistazo de panorama (fuera de alcance
+  explícito del runbook).
