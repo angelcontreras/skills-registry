@@ -307,11 +307,48 @@ No se ejecutó. Queda pendiente para cuando lo pidas explícitamente,
 revisando juntos qué dot-folders recibirán el gateway skill antes de
 confirmar — tal como pide el runbook.
 
-### 6.1 y 6.2 — pendientes de tu decisión, ver mensaje de chat
+### 6.1 — Token de GitHub acotado (aplicado)
 
-No se tocó tu autenticación de GitHub activa (punto de parada 3) ni se
-modificó tu shell rc. Recomendaciones detalladas en el mensaje de chat que
-acompaña este commit.
+Se creó un fine-grained personal access token de GitHub, nombre
+`skills-registry`, expira 2027-07-01, guardado en
+`~/.config/skills-mcp/gh_token` (`chmod 600`, nunca impreso en el chat).
+
+**Repository access:** únicamente `angelcontreras/skills-registry`.
+**Repository permissions:** `Contents: Read/Write`, `Administration:
+Read/Write`, `Metadata: Read`. Sin `User permissions`.
+
+Se agregó una función wrapper en `~/.bash_profile` (tu shell rc activo, no
+`~/.zshrc` — este sistema usa bash) que solo intercepta el comando
+`skills-registry`, inyectando `GH_TOKEN` desde el archivo. El `gh` global
+sigue con tu auth personal amplia para todo lo demás (PRs, otros repos,
+etc.) — no se tocó `gh auth login`.
+
+```bash
+skills-registry() {
+  GH_TOKEN="$(cat "$HOME/.config/skills-mcp/gh_token")" command skills-registry "$@"
+}
+```
+
+**Verificación (llamadas de solo lectura, sin exponer el token):**
+- `GH_TOKEN` inválido → `401 Bad credentials` (confirma que el wrapper
+  realmente usa el token del archivo, no cae de vuelta al `gh auth` amplio).
+- `repos/angelcontreras/skills-registry` → accesible, como se espera.
+- `repos/angelcontreras/personal-skills` (repo privado, fuera del scope) →
+  `404 Not Found`. Esta es la prueba real de aislamiento.
+- `repos/angelcontreras/redirect-tab-closer` → accesible en lectura, **pero
+  es un repo público** (`"private": false`). Comportamiento esperado e
+  ineludible de los fine-grained PAT de GitHub: siempre conceden lectura a
+  todos los repos públicos del dueño, sin importar qué se seleccione en
+  "Repository access" — no es un fallo de configuración ni una fuga real
+  (ese contenido ya es público en internet sin login). El campo que sí
+  importa (`Repository access` en la config del token) confirma un único
+  repo: `angelcontreras/skills-registry`.
+
+### 6.2 — Fijar versión / auto-update
+
+Sin cambios. `SKILLS_REGISTRY_AUTO_UPDATE` nunca se exportó, y el pin al
+fork ya vive en el binario vía el parche 3.1 (no depende de una env var) —
+agregar `SKILLS_REGISTRY_REPO` al rc sería redundante.
 
 ## Verificación general
 
